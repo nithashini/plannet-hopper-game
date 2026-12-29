@@ -346,6 +346,12 @@
     gameOverScreen.classList.remove('hidden');
   }
 
+  // Input state
+  const keys = {
+    left: false,
+    right: false,
+  };
+
   // Input handling
   function handleAction(e) {
     if (e && e.target && e.target.closest('button')) return;
@@ -355,7 +361,11 @@
   }
 
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+      keys.left = true;
+    } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+      keys.right = true;
+    } else if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
       e.preventDefault();
       if (gameState === STATE.MENU) {
         startGame();
@@ -369,6 +379,19 @@
     } else if (e.code === 'KeyM') {
       toggleMute();
     }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+      keys.left = false;
+    } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+      keys.right = false;
+    }
+  });
+
+  window.addEventListener('blur', () => {
+    keys.left = false;
+    keys.right = false;
   });
 
   canvas.addEventListener('pointerdown', handleAction);
@@ -426,12 +449,23 @@
     if (gameState !== STATE.PLAYING) return;
 
     if (player.planet) {
-      player.angle += player.orbitSpeed * dt;
+      const steerDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+      if (steerDir !== 0) {
+        player.angle += steerDir * 3.4 * dt;
+      } else {
+        player.angle += player.orbitSpeed * dt;
+      }
       updatePlayerOnPlanet();
       player.trail = [];
       camera.targetZoom = 1;
     } else {
       player.airTime += dt;
+
+      // Responsive mid-air jetpack steering with A/D or ArrowLeft/ArrowRight
+      const steerDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+      if (steerDir !== 0) {
+        player.vx += steerDir * 420 * dt;
+      }
 
       // Apply gravity from nearby planets
       for (const p of planets) {
