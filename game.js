@@ -10,8 +10,10 @@
   const muteBtn = document.getElementById('muteBtn');
   const startScreen = document.getElementById('startScreen');
   const gameOverScreen = document.getElementById('gameOverScreen');
+  const levelCompleteScreen = document.getElementById('levelCompleteScreen');
   const startBtn = document.getElementById('startBtn');
   const restartBtn = document.getElementById('restartBtn');
+  const winRestartBtn = document.getElementById('winRestartBtn');
   const finalScore = document.getElementById('finalScore');
   const finalBest = document.getElementById('finalBest');
 
@@ -93,6 +95,7 @@
     MENU: 'menu',
     PLAYING: 'playing',
     GAMEOVER: 'gameover',
+    WIN: 'win',
   };
 
   let gameState = STATE.MENU;
@@ -275,13 +278,27 @@
     particles = [];
     player.trail = [];
 
-    const startPlanet = createPlanet(0, 0, 56, true);
-    planets.push(startPlanet);
-    highestY = 0;
+    // Easy 3-planet level: Start -> Middle -> Destination
+    const startPlanet = createPlanet(0, 0, 48, true);
+    startPlanet.label = 'START';
+    startPlanet.moveAmp = 0;
 
-    generatePlanetsUpTo(-1600);
+    const midPlanet = createPlanet(110, -165, 40, false);
+    midPlanet.moveAmp = 0;
+
+    const goalPlanet = createPlanet(-40, -330, 46, false);
+    goalPlanet.isDestination = true;
+    goalPlanet.label = 'GOAL';
+    goalPlanet.moveAmp = 0;
+
+    planets.push(startPlanet, midPlanet, goalPlanet);
+    spawnCollectible(38, -68);
+    spawnCollectible(76, -108);
+    spawnCollectible(58, -225);
+    spawnCollectible(12, -270);
 
     player.planet = startPlanet;
+    player.lastPlanet = null;
     player.angle = -Math.PI / 2;
     player.orbitSpeed = 2.1;
     player.vx = 0;
@@ -332,7 +349,20 @@
     gameState = STATE.PLAYING;
     startScreen.classList.add('hidden');
     gameOverScreen.classList.add('hidden');
+    levelCompleteScreen.classList.add('hidden');
     hud.classList.remove('hidden');
+  }
+
+  function triggerLevelComplete() {
+    gameState = STATE.WIN;
+    playSound('star');
+    spawnParticles(player.x, player.y, '#ffe066', 28, 180);
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem('plannetHopperBest', String(bestScore));
+      bestValue.textContent = bestScore;
+    }
+    levelCompleteScreen.classList.remove('hidden');
   }
 
   function triggerGameOver() {
@@ -369,14 +399,12 @@
       keys.right = true;
     } else if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
       e.preventDefault();
-      if (gameState === STATE.MENU) {
+      if (gameState === STATE.MENU || gameState === STATE.GAMEOVER || gameState === STATE.WIN) {
         startGame();
       } else if (gameState === STATE.PLAYING) {
         hop();
-      } else if (gameState === STATE.GAMEOVER) {
-        startGame();
       }
-    } else if (e.code === 'KeyR' && gameState === STATE.GAMEOVER) {
+    } else if (e.code === 'KeyR' && (gameState === STATE.GAMEOVER || gameState === STATE.WIN)) {
       startGame();
     } else if (e.code === 'KeyM') {
       toggleMute();
@@ -399,6 +427,7 @@
   canvas.addEventListener('pointerdown', handleAction);
   startBtn.addEventListener('click', startGame);
   restartBtn.addEventListener('click', startGame);
+  winRestartBtn.addEventListener('click', startGame);
 
   function toggleMute() {
     muted = !muted;
@@ -513,6 +542,10 @@
 
           spawnParticles(player.x, player.y, p.theme.rim, 14, 110);
           playSound('land');
+
+          if (p.isDestination) {
+            triggerLevelComplete();
+          }
           break;
         }
       }
@@ -532,7 +565,7 @@
         if (c.collected) continue;
         const dx = c.x - player.x;
         const dy = c.y - player.y;
-        if (dx * dx + dy * dy < (c.radius + player.radius + 6) ** 2) {
+        if (dx * dx + dy * dy < (c.radius + player.radius + 10) ** 2) {
           c.collected = true;
           score += 2;
           scoreValue.textContent = score;
@@ -721,6 +754,22 @@
         ctx.lineWidth = 4;
         ctx.stroke();
         ctx.restore();
+      }
+
+      // Destination beacon ring & START/GOAL labels
+      if (p.isDestination) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius + 8 + Math.sin(time * 4) * 3, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 224, 102, 0.85)';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+
+      if (p.label) {
+        ctx.fillStyle = p.isDestination ? '#ffe066' : '#a8c7ff';
+        ctx.font = 'bold 12px Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(p.label, p.x, p.y + 4);
       }
     }
 
