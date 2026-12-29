@@ -479,12 +479,12 @@
           player.vy += (dy / dist) * pull * dt;
         }
 
-        // Check landing
-        if (dist <= p.radius + player.radius + 2 && player.airTime > 0.08) {
+        // Proper collision detection: check landing on planet surface
+        if (dist <= p.radius + player.radius + 3 && player.airTime > 0.06) {
           player.planet = p;
+          player.vx = 0;
+          player.vy = 0;
           player.angle = Math.atan2(player.y - p.y, player.x - p.x);
-          // Alternate orbit direction slightly for fun
-          player.orbitSpeed = (p.visited ? player.orbitSpeed : (Math.random() < 0.5 ? 1 : -1) * (2.0 + Math.min(score * 0.03, 1.2)));
           updatePlayerOnPlanet();
 
           if (!p.visited) {
