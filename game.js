@@ -315,36 +315,39 @@
       startPlanet.moveAmp = 0;
       planets.push(startPlanet);
 
-      const planetCount = 2 + currentLevel;
+      const planetCount = 4 + currentLevel * 2;
       let prevX = 0;
       let prevY = 0;
 
       for (let i = 1; i <= planetCount; i++) {
         const isGoal = i === planetCount;
-        const gapY = 155 + Math.random() * 55;
+        const gapY = 200 + Math.random() * 80 + Math.min(currentLevel * 10, 40);
         const nextY = prevY - gapY;
-        const nextX = Math.max(-220, Math.min(220, prevX + (Math.random() * 2 - 1) * 165));
-        const radius = isGoal ? 46 : Math.max(24, 42 - currentLevel * 2 + (Math.random() * 10 - 5));
+        const nextX = Math.max(-260, Math.min(260, prevX + (Math.random() * 2 - 1) * 210));
+        const radius = isGoal ? 42 : Math.max(20, 34 - currentLevel * 2 + (Math.random() * 8 - 4));
 
         const p = createPlanet(nextX, nextY, radius, false);
         if (isGoal) {
           p.isDestination = true;
           p.label = 'GOAL';
           p.moveAmp = 0;
+        } else if (Math.random() < 0.5) {
+          p.moveAmp = 28 + currentLevel * 6;
+          p.moveSpeed = 1.1 + Math.random() * 0.6;
         }
         planets.push(p);
 
         spawnCollectible((prevX + nextX) / 2, (prevY + nextY) / 2);
 
-        if (i < planetCount && Math.random() < 0.75) {
-          const obsX = (prevX + nextX) / 2 + (Math.random() < 0.5 ? -75 : 75);
+        if (i < planetCount && Math.random() < 0.85) {
+          const obsX = (prevX + nextX) / 2 + (Math.random() < 0.5 ? -60 : 60);
           obstacles.push({
             x: obsX,
             y: (prevY + nextY) / 2,
             baseX: obsX,
-            radius: 14 + Math.random() * 4,
-            amp: 25 + currentLevel * 4,
-            speed: 1.2 + Math.random() * 0.6,
+            radius: 15 + Math.random() * 5,
+            amp: 35 + currentLevel * 6,
+            speed: 1.5 + Math.random() * 0.8,
             phase: Math.random() * Math.PI * 2,
           });
         }
