@@ -117,6 +117,7 @@
     vy: 0,
     radius: 10,
     planet: null,
+    lastPlanet: null,
     angle: -Math.PI / 2,
     orbitSpeed: 2.2,
     airTime: 0,
@@ -308,15 +309,16 @@
     const nx = Math.cos(player.angle);
     const ny = Math.sin(player.angle);
 
-    // Launch smoothly outward along surface normal, with gentle steering momentum if walking
-    const launchSpeed = 440;
+    // Strong, clean launch outward along surface normal
+    const launchSpeed = 520;
     const walkDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-    const tangentSpeed = walkDir * 90;
+    const tangentSpeed = walkDir * 95;
     const tx = -ny;
     const ty = nx;
 
     player.vx = nx * launchSpeed + tx * tangentSpeed;
     player.vy = ny * launchSpeed + ty * tangentSpeed;
+    player.lastPlanet = player.planet;
     player.planet = null;
     player.airTime = 0;
 
@@ -473,14 +475,18 @@
         const dist = Math.sqrt(distSq);
 
         if (dist < p.gravityRadius && dist > 1) {
-          const strength = 1 - dist / p.gravityRadius;
-          const pull = (0.35 + strength * 0.65) * 820 * (p.radius / 34);
-          player.vx += (dx / dist) * pull * dt;
-          player.vy += (dy / dist) * pull * dt;
+          // Avoid pulling the astronaut back to the launch planet immediately
+          if (p !== player.lastPlanet || player.airTime > 0.22) {
+            const strength = 1 - dist / p.gravityRadius;
+            const pull = (0.35 + strength * 0.65) * 900 * (p.radius / 34);
+            player.vx += (dx / dist) * pull * dt;
+            player.vy += (dy / dist) * pull * dt;
+          }
         }
 
-        // Proper collision detection: check landing on planet surface
-        if (dist <= p.radius + player.radius + 3 && player.airTime > 0.06) {
+        // Proper collision detection: prevent getting stuck on launch planet
+        const canLand = p !== player.lastPlanet ? player.airTime > 0.05 : player.airTime > 0.28;
+        if (dist <= p.radius + player.radius + 3 && canLand) {
           player.planet = p;
           player.vx = 0;
           player.vy = 0;
