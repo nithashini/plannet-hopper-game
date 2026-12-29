@@ -58,6 +58,7 @@
     <div id="gameOverScreen" class="overlay hidden">
       <div class="panel">
         <h2 class="title danger">LOST IN SPACE</h2>
+        <p class="subtitle">Watch out for asteroids and space drift!</p>
         <div class="final-stats">
           <div class="stat">
             <span class="label">SCORE</span>
@@ -68,7 +69,10 @@
             <span id="finalBest" class="value">0</span>
           </div>
         </div>
-        <button id="restartBtn" class="primary-btn">HOP AGAIN</button>
+        <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
+          <button id="restartBtn" class="primary-btn">RESTART</button>
+          <button id="loseMenuBtn" class="icon-btn" style="width: auto; padding: 0 18px; font-size: 14px; font-weight: 700;">MAIN MENU</button>
+        </div>
         <p class="hint-small">Press <strong>R</strong> or <strong>SPACE</strong> to restart</p>
       </div>
     </div>
@@ -80,9 +84,10 @@
         <p id="winSubtitle" class="subtitle">Destination reached! You cleared Level 1.</p>
         <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
           <button id="nextLevelBtn" class="primary-btn">NEXT LEVEL</button>
-          <button id="winRestartBtn" class="icon-btn" style="width: auto; padding: 0 18px; font-size: 14px; font-weight: 700;" title="Replay Level">REPLAY</button>
+          <button id="winRestartBtn" class="icon-btn" style="width: auto; padding: 0 18px; font-size: 14px; font-weight: 700;" title="Replay Level">RESTART</button>
+          <button id="winMenuBtn" class="icon-btn" style="width: auto; padding: 0 18px; font-size: 14px; font-weight: 700;">MAIN MENU</button>
         </div>
-        <p class="hint-small">Press <strong>SPACE</strong> for Next Level or <strong>R</strong> to replay</p>
+        <p class="hint-small">Press <strong>SPACE</strong> for Next Level or <strong>R</strong> to restart</p>
       </div>
     </div>
   </div>

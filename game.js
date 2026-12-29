@@ -18,6 +18,8 @@
   const restartBtn = document.getElementById('restartBtn');
   const nextLevelBtn = document.getElementById('nextLevelBtn');
   const winRestartBtn = document.getElementById('winRestartBtn');
+  const loseMenuBtn = document.getElementById('loseMenuBtn');
+  const winMenuBtn = document.getElementById('winMenuBtn');
   const winSubtitle = document.getElementById('winSubtitle');
   const finalScore = document.getElementById('finalScore');
   const finalBest = document.getElementById('finalBest');
@@ -446,6 +448,16 @@
     startGame();
   }
 
+  function goToMainMenu() {
+    currentLevel = 1;
+    gameState = STATE.MENU;
+    initGame();
+    hud.classList.add('hidden');
+    gameOverScreen.classList.add('hidden');
+    levelCompleteScreen.classList.add('hidden');
+    startScreen.classList.remove('hidden');
+  }
+
   function triggerGameOver() {
     gameState = STATE.GAMEOVER;
     playSound('gameover');
@@ -512,6 +524,8 @@
   restartBtn.addEventListener('click', startGame);
   nextLevelBtn.addEventListener('click', nextLevel);
   winRestartBtn.addEventListener('click', startGame);
+  loseMenuBtn.addEventListener('click', goToMainMenu);
+  winMenuBtn.addEventListener('click', goToMainMenu);
 
   function toggleMute() {
     muted = !muted;
