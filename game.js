@@ -200,6 +200,7 @@
       baseX: x,
       radius,
       gravityRadius: radius * 3.4,
+      gravityStrength: isStart ? 1.0 : Number((0.65 + Math.random() * 0.8).toFixed(2)),
       theme,
       hasRing,
       ringAngle: (Math.random() - 0.5) * 0.6,
@@ -585,7 +586,7 @@
           // Avoid pulling the astronaut back to the launch planet immediately
           if (p !== player.lastPlanet || player.airTime > 0.22) {
             const strength = 1 - dist / p.gravityRadius;
-            const pull = (0.35 + strength * 0.65) * 900 * (p.radius / 34);
+            const pull = (0.35 + strength * 0.65) * 900 * (p.radius / 34) * (p.gravityStrength || 1);
             player.vx += (dx / dist) * pull * dt;
             player.vy += (dy / dist) * pull * dt;
           }
@@ -753,10 +754,12 @@
 
     // Draw planets
     for (const p of planets) {
-      // Gravity field aura + dashed ring
+      // Gravity field aura + dashed ring (color-coded by gravity strength)
+      const gStr = p.gravityStrength || 1;
+      const gColor = gStr > 1.15 ? '255, 140, 90' : gStr < 0.85 ? '100, 240, 255' : '140, 180, 255';
       const gravGrad = ctx.createRadialGradient(p.x, p.y, p.radius, p.x, p.y, p.gravityRadius);
-      gravGrad.addColorStop(0, 'rgba(120, 180, 255, 0.10)');
-      gravGrad.addColorStop(1, 'rgba(120, 180, 255, 0)');
+      gravGrad.addColorStop(0, `rgba(${gColor}, ${0.08 + gStr * 0.04})`);
+      gravGrad.addColorStop(1, `rgba(${gColor}, 0)`);
       ctx.fillStyle = gravGrad;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.gravityRadius, 0, Math.PI * 2);
@@ -764,7 +767,7 @@
 
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.gravityRadius, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(140, 180, 255, 0.14)';
+      ctx.strokeStyle = `rgba(${gColor}, 0.18)`;
       ctx.lineWidth = 1.5;
       ctx.setLineDash([6, 8]);
       ctx.stroke();
