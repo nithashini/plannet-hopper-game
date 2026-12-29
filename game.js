@@ -4,7 +4,10 @@
 
   // UI Elements
   const hud = document.getElementById('hud');
+  const levelValue = document.getElementById('levelValue');
   const scoreValue = document.getElementById('scoreValue');
+  const starsValue = document.getElementById('starsValue');
+  const timerValue = document.getElementById('timerValue');
   const bestValue = document.getElementById('bestValue');
   const comboBadge = document.getElementById('comboBadge');
   const muteBtn = document.getElementById('muteBtn');
@@ -103,6 +106,9 @@
   let gameState = STATE.MENU;
   let currentLevel = 1;
   let score = 0;
+  let starsCollected = 0;
+  let totalStars = 0;
+  let levelTime = 0;
   let bestScore = parseInt(localStorage.getItem('plannetHopperBest') || '0', 10);
   let combo = 0;
   bestValue.textContent = bestScore;
@@ -275,7 +281,11 @@
   function initGame() {
     score = 0;
     combo = 0;
+    starsCollected = 0;
+    levelTime = 0;
+    levelValue.textContent = currentLevel;
     scoreValue.textContent = '0';
+    timerValue.textContent = '0.0s';
     comboBadge.classList.add('hidden');
 
     planets = [];
@@ -359,6 +369,8 @@
     }
 
     const startPlanet = planets[0];
+    totalStars = collectibles.length;
+    starsValue.textContent = `0/${totalStars}`;
 
     player.planet = startPlanet;
     player.lastPlanet = null;
@@ -558,6 +570,9 @@
 
     if (gameState !== STATE.PLAYING) return;
 
+    levelTime += dt;
+    timerValue.textContent = `${levelTime.toFixed(1)}s`;
+
     if (player.planet) {
       const steerDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
       if (steerDir !== 0) {
@@ -646,6 +661,8 @@
         const dy = c.y - player.y;
         if (dx * dx + dy * dy < (c.radius + player.radius + 10) ** 2) {
           c.collected = true;
+          starsCollected += 1;
+          starsValue.textContent = `${starsCollected}/${totalStars}`;
           score += 2;
           scoreValue.textContent = score;
           spawnParticles(c.x, c.y, '#ffe066', 14, 130);
