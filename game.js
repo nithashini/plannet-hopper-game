@@ -133,12 +133,14 @@
   let highestY = 0;
 
   const PLANET_THEMES = [
-    { core: '#4facfe', rim: '#00f2fe', atmo: 'rgba(0, 242, 254, 0.18)', crater: 'rgba(255,255,255,0.12)' },
-    { core: '#ff758c', rim: '#ff7eb3', atmo: 'rgba(255, 117, 140, 0.18)', crater: 'rgba(80,0,30,0.18)' },
-    { core: '#a18cd1', rim: '#fbc2eb', atmo: 'rgba(161, 140, 209, 0.2)', crater: 'rgba(255,255,255,0.12)' },
-    { core: '#43e97b', rim: '#38f9d7', atmo: 'rgba(67, 233, 123, 0.18)', crater: 'rgba(0,60,40,0.18)' },
-    { core: '#fa709a', rim: '#fee140', atmo: 'rgba(254, 225, 64, 0.18)', crater: 'rgba(120,30,0,0.15)' },
-    { core: '#30cfd0', rim: '#330867', atmo: 'rgba(48, 207, 208, 0.2)', crater: 'rgba(255,255,255,0.1)' },
+    { core: '#4facfe', rim: '#00f2fe', atmo: 'rgba(0, 242, 254, 0.22)', detail: 'rgba(255,255,255,0.18)', style: 'craters' },
+    { core: '#ff5e7e', rim: '#ff99ac', atmo: 'rgba(255, 94, 126, 0.22)', detail: 'rgba(120,0,40,0.2)', style: 'striped' },
+    { core: '#9b5de5', rim: '#f15bb5', atmo: 'rgba(241, 91, 181, 0.22)', detail: 'rgba(255,255,255,0.16)', style: 'spotted' },
+    { core: '#00bbf9', rim: '#00f5d4', atmo: 'rgba(0, 245, 212, 0.22)', detail: 'rgba(255,255,255,0.22)', style: 'ice' },
+    { core: '#f77f00', rim: '#fcbf49', atmo: 'rgba(252, 191, 73, 0.22)', detail: 'rgba(140,20,0,0.22)', style: 'lava' },
+    { core: '#38b000', rim: '#9ef01a', atmo: 'rgba(158, 240, 26, 0.20)', detail: 'rgba(0,70,20,0.2)', style: 'swirl' },
+    { core: '#ff4d6d', rim: '#ffb3c1', atmo: 'rgba(255, 179, 193, 0.22)', detail: 'rgba(255,255,255,0.18)', style: 'craters' },
+    { core: '#4361ee', rim: '#4cc9f0', atmo: 'rgba(76, 201, 240, 0.22)', detail: 'rgba(255,255,255,0.16)', style: 'striped' },
   ];
 
   function createBgStars() {
@@ -214,15 +216,24 @@
   function generatePlanetsUpTo(targetY) {
     while (highestY > targetY) {
       const prev = planets[planets.length - 1];
-      const gapY = 175 + Math.random() * 95;
+      const gapY = 145 + Math.random() * 80;
       const nextY = highestY - gapY;
-      const maxOffsetX = Math.min(width * 0.34, 210);
+      const maxOffsetX = Math.min(width * 0.36, 220);
       let nextX = prev.baseX + (Math.random() * 2 - 1) * maxOffsetX;
       nextX = Math.max(-280, Math.min(280, nextX));
 
-      const radius = Math.max(26, 52 - Math.min(score * 0.4, 18) + (Math.random() * 14 - 7));
+      const radius = Math.max(22, 42 - Math.min(score * 0.3, 14) + (Math.random() * 12 - 6));
       const planet = createPlanet(nextX, nextY, radius, false);
       planets.push(planet);
+
+      // Occasionally add a second small colorful planet on the opposite side
+      if (Math.random() < 0.45) {
+        const altX = Math.max(-300, Math.min(300, -nextX * 0.7 + (Math.random() * 60 - 30)));
+        const altR = 20 + Math.random() * 14;
+        if (Math.abs(altX - nextX) > radius + altR + 45) {
+          planets.push(createPlanet(altX, nextY + (Math.random() * 40 - 20), altR, false));
+        }
+      }
 
       // Chance to spawn a starlight collectible between planets
       if (Math.random() < 0.55) {
@@ -599,7 +610,12 @@
       ctx.arc(p.x, p.y, p.radius * 1.45, 0, Math.PI * 2);
       ctx.fill();
 
-      // Planet body
+      // Planet body (clipped to circular shape for unique surface patterns)
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.clip();
+
       const bodyGrad = ctx.createRadialGradient(
         p.x - p.radius * 0.3,
         p.y - p.radius * 0.3,
@@ -611,17 +627,41 @@
       bodyGrad.addColorStop(0, p.theme.rim);
       bodyGrad.addColorStop(1, p.theme.core);
       ctx.fillStyle = bodyGrad;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillRect(p.x - p.radius, p.y - p.radius, p.radius * 2, p.radius * 2);
 
-      // Craters
-      ctx.fillStyle = p.theme.crater;
-      for (const c of p.craters) {
+      // Unique surface appearance per planet style
+      ctx.fillStyle = p.theme.detail;
+      ctx.strokeStyle = p.theme.detail;
+      if (p.theme.style === 'striped') {
+        for (let s = -2; s <= 2; s++) {
+          ctx.fillRect(p.x - p.radius, p.y + s * (p.radius * 0.34), p.radius * 2, p.radius * 0.14);
+        }
+      } else if (p.theme.style === 'ice') {
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(p.x + c.x, p.y + c.y, c.r, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(p.x - p.radius * 0.6, p.y - p.radius * 0.2);
+        ctx.lineTo(p.x + p.radius * 0.1, p.y + p.radius * 0.3);
+        ctx.lineTo(p.x + p.radius * 0.6, p.y - p.radius * 0.4);
+        ctx.stroke();
+      } else if (p.theme.style === 'lava') {
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius * 0.55, 0.2, Math.PI * 1.4);
+        ctx.stroke();
+      } else if (p.theme.style === 'swirl') {
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(p.x + p.radius * 0.15, p.y, p.radius * 0.45, 0, Math.PI * 1.5);
+        ctx.stroke();
+      } else {
+        // craters or spotted
+        for (const c of p.craters) {
+          ctx.beginPath();
+          ctx.arc(p.x + c.x, p.y + c.y, c.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
+      ctx.restore();
 
       // Optional ring
       if (p.hasRing) {
