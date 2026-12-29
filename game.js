@@ -24,9 +24,11 @@
   const finalScore = document.getElementById('finalScore');
   const finalBest = document.getElementById('finalBest');
 
-  // Audio Context (synthesized SFX)
+  // Audio Context (synthesized SFX & ambient space music)
   let audioCtx = null;
   let muted = false;
+  let bgmStarted = false;
+  let bgmTimer = null;
 
   function ensureAudio() {
     if (!audioCtx) {
@@ -35,6 +37,44 @@
     if (audioCtx.state === 'suspended') {
       audioCtx.resume();
     }
+  }
+
+  function startBackgroundMusic() {
+    if (bgmStarted) return;
+    bgmStarted = true;
+    ensureAudio();
+
+    const chords = [
+      [220, 277.18, 329.63], // A major
+      [196, 246.94, 293.66], // G major
+      [174.61, 220, 261.63], // F major
+      [164.81, 196, 246.94], // E minor
+    ];
+    let step = 0;
+
+    function playPad() {
+      if (!muted && audioCtx && audioCtx.state === 'running') {
+        const now = audioCtx.currentTime;
+        const notes = chords[step % chords.length];
+        for (const freq of notes) {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.025, now + 0.6);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 2.8);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 2.9);
+        }
+      }
+      step += 1;
+    }
+
+    playPad();
+    bgmTimer = setInterval(playPad, 3000);
   }
 
   function playSound(type) {
@@ -422,6 +462,7 @@
 
   function startGame() {
     ensureAudio();
+    startBackgroundMusic();
     initGame();
     gameState = STATE.PLAYING;
     startScreen.classList.add('hidden');
