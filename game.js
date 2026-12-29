@@ -451,9 +451,7 @@
     if (player.planet) {
       const steerDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
       if (steerDir !== 0) {
-        player.angle += steerDir * 3.4 * dt;
-      } else {
-        player.angle += player.orbitSpeed * dt;
+        player.angle += steerDir * 3.2 * dt;
       }
       updatePlayerOnPlanet();
       player.trail = [];
@@ -777,9 +775,10 @@
       : Math.atan2(player.vy, player.vx) + Math.PI / 2;
     ctx.rotate(targetRot);
 
-    // Gentle walk bobbing when on a planet
-    const walkBob = player.planet ? Math.sin(time * 10) * 1.5 : 0;
-    const legSwing = player.planet ? Math.sin(time * 10) * 3 : 2;
+    // Gentle walk bobbing only when walking on a planet
+    const isWalking = player.planet && (keys.left || keys.right);
+    const walkBob = isWalking ? Math.sin(time * 12) * 1.5 : 0;
+    const legSwing = isWalking ? Math.sin(time * 12) * 3 : (player.planet ? 0 : 2);
 
     // Jetpack flame when in space
     if (!player.planet) {
