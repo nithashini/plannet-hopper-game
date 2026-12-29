@@ -133,6 +133,7 @@
   let nebulae = [];
   let shootingStars = [];
   let collectibles = [];
+  let obstacles = [];
   let particles = [];
   let highestY = 0;
 
@@ -275,6 +276,7 @@
 
     planets = [];
     collectibles = [];
+    obstacles = [];
     particles = [];
     player.trail = [];
 
@@ -296,6 +298,12 @@
     spawnCollectible(76, -108);
     spawnCollectible(58, -225);
     spawnCollectible(12, -270);
+
+    // Simple space obstacles (asteroids)
+    obstacles.push(
+      { x: -35, y: -95, baseX: -35, radius: 14, amp: 24, speed: 1.4, phase: 0 },
+      { x: 115, y: -250, baseX: 115, radius: 16, amp: 28, speed: 1.2, phase: 1.5 }
+    );
 
     player.planet = startPlanet;
     player.lastPlanet = null;
@@ -449,6 +457,13 @@
       }
     }
 
+    // Update moving obstacles
+    for (const obs of obstacles) {
+      if (obs.amp > 0) {
+        obs.x = obs.baseX + Math.sin(time * obs.speed + obs.phase) * obs.amp;
+      }
+    }
+
     // Update shooting stars
     if (Math.random() < 0.008) {
       shootingStars.push({
@@ -571,6 +586,17 @@
           scoreValue.textContent = score;
           spawnParticles(c.x, c.y, '#ffe066', 14, 130);
           playSound('star');
+        }
+      }
+
+      // Check obstacles (asteroids)
+      for (const obs of obstacles) {
+        const dx = obs.x - player.x;
+        const dy = obs.y - player.y;
+        if (dx * dx + dy * dy < (obs.radius + player.radius - 2) ** 2) {
+          spawnParticles(player.x, player.y, '#ff6b6b', 18, 150);
+          triggerGameOver();
+          return;
         }
       }
 
@@ -791,6 +817,27 @@
       }
       ctx.closePath();
       ctx.fill();
+      ctx.restore();
+    }
+
+    // Draw obstacles (asteroids)
+    for (const obs of obstacles) {
+      ctx.save();
+      ctx.translate(obs.x, obs.y);
+      ctx.rotate(time * 0.8 + obs.phase);
+      ctx.fillStyle = '#64748b';
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2;
+        const r = obs.radius * (i % 2 === 0 ? 1 : 0.82);
+        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
       ctx.restore();
     }
 
