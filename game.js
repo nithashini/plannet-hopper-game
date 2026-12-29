@@ -191,7 +191,7 @@
       y,
       baseX: x,
       radius,
-      gravityRadius: radius * 2.7,
+      gravityRadius: radius * 3.4,
       theme,
       hasRing,
       ringAngle: (Math.random() - 0.5) * 0.6,
@@ -475,7 +475,8 @@
         const dist = Math.sqrt(distSq);
 
         if (dist < p.gravityRadius && dist > 1) {
-          const pull = (1 - dist / p.gravityRadius) * 520;
+          const strength = 1 - dist / p.gravityRadius;
+          const pull = (0.35 + strength * 0.65) * 820 * (p.radius / 34);
           player.vx += (dx / dist) * pull * dt;
           player.vy += (dy / dist) * pull * dt;
         }
@@ -626,10 +627,18 @@
 
     // Draw planets
     for (const p of planets) {
-      // Gravity field ring
+      // Gravity field aura + dashed ring
+      const gravGrad = ctx.createRadialGradient(p.x, p.y, p.radius, p.x, p.y, p.gravityRadius);
+      gravGrad.addColorStop(0, 'rgba(120, 180, 255, 0.10)');
+      gravGrad.addColorStop(1, 'rgba(120, 180, 255, 0)');
+      ctx.fillStyle = gravGrad;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.gravityRadius, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(140, 180, 255, 0.08)';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.gravityRadius, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(140, 180, 255, 0.14)';
       ctx.lineWidth = 1.5;
       ctx.setLineDash([6, 8]);
       ctx.stroke();
