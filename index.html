@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Plannet Hopper</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-left">
+        <div class="score-box">
+          <span class="label">SCORE</span>
+          <span id="scoreValue" class="value">0</span>
+        </div>
+        <div class="score-box">
+          <span class="label">BEST</span>
+          <span id="bestValue" class="value">0</span>
+        </div>
+      </div>
+      <div class="hud-right">
+        <div id="comboBadge" class="combo-badge hidden">x1</div>
+        <button id="muteBtn" class="icon-btn" title="Toggle Sound (M)" aria-label="Toggle Sound">🔊</button>
+      </div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="startScreen" class="overlay">
+      <div class="panel">
+        <h1 class="title">PLANNET HOPPER</h1>
+        <p class="subtitle">Leap between worlds. Ride the gravity. Don't drift into the void.</p>
+        <div class="controls-hint">
+          <span><strong>SPACE</strong> / <strong>CLICK</strong> / <strong>TAP</strong> to Hop</span>
+        </div>
+        <button id="startBtn" class="primary-btn">LAUNCH</button>
+      </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="gameOverScreen" class="overlay hidden">
+      <div class="panel">
+        <h2 class="title danger">LOST IN SPACE</h2>
+        <div class="final-stats">
+          <div class="stat">
+            <span class="label">SCORE</span>
+            <span id="finalScore" class="value">0</span>
+          </div>
+          <div class="stat">
+            <span class="label">BEST</span>
+            <span id="finalBest" class="value">0</span>
+          </div>
+        </div>
+        <button id="restartBtn" class="primary-btn">HOP AGAIN</button>
+        <p class="hint-small">Press <strong>R</strong> or <strong>SPACE</strong> to restart</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

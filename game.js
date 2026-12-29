@@ -1,0 +1,657 @@
+(() => {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // UI Elements
+  const hud = document.getElementById('hud');
+  const scoreValue = document.getElementById('scoreValue');
+  const bestValue = document.getElementById('bestValue');
+  const comboBadge = document.getElementById('comboBadge');
+  const muteBtn = document.getElementById('muteBtn');
+  const startScreen = document.getElementById('startScreen');
+  const gameOverScreen = document.getElementById('gameOverScreen');
+  const startBtn = document.getElementById('startBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const finalScore = document.getElementById('finalScore');
+  const finalBest = document.getElementById('finalBest');
+
+  // Audio Context (synthesized SFX)
+  let audioCtx = null;
+  let muted = false;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playSound(type) {
+    if (muted) return;
+    ensureAudio();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    if (type === 'hop') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.exponentialRampToValueAtTime(560, now + 0.14);
+      gain.gain.setValueAtTime(0.16, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.start(now);
+      osc.stop(now + 0.16);
+    } else if (type === 'land') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(320, now);
+      osc.frequency.exponentialRampToValueAtTime(160, now + 0.1);
+      gain.gain.setValueAtTime(0.15, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc.start(now);
+      osc.stop(now + 0.12);
+    } else if (type === 'star') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(660, now);
+      osc.frequency.exponentialRampToValueAtTime(1100, now + 0.12);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.start(now);
+      osc.stop(now + 0.15);
+    } else if (type === 'gameover') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(220, now);
+      osc.frequency.exponentialRampToValueAtTime(65, now + 0.45);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+      osc.start(now);
+      osc.stop(now + 0.48);
+    }
+  }
+
+  // Resize handling
+  let width = 0;
+  let height = 0;
+  let dpr = 1;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // Game State
+  const STATE = {
+    MENU: 'menu',
+    PLAYING: 'playing',
+    GAMEOVER: 'gameover',
+  };
+
+  let gameState = STATE.MENU;
+  let score = 0;
+  let bestScore = parseInt(localStorage.getItem('plannetHopperBest') || '0', 10);
+  let combo = 0;
+  bestValue.textContent = bestScore;
+
+  // Camera
+  const camera = {
+    x: 0,
+    y: 0,
+    zoom: 1,
+    targetZoom: 1,
+  };
+
+  // Player
+  const player = {
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    radius: 10,
+    planet: null,
+    angle: -Math.PI / 2,
+    orbitSpeed: 2.2,
+    airTime: 0,
+    trail: [],
+  };
+
+  // World entities
+  let planets = [];
+  let stars = [];
+  let collectibles = [];
+  let particles = [];
+  let highestY = 0;
+
+  const PLANET_THEMES = [
+    { core: '#4facfe', rim: '#00f2fe', atmo: 'rgba(0, 242, 254, 0.18)', crater: 'rgba(255,255,255,0.12)' },
+    { core: '#ff758c', rim: '#ff7eb3', atmo: 'rgba(255, 117, 140, 0.18)', crater: 'rgba(80,0,30,0.18)' },
+    { core: '#a18cd1', rim: '#fbc2eb', atmo: 'rgba(161, 140, 209, 0.2)', crater: 'rgba(255,255,255,0.12)' },
+    { core: '#43e97b', rim: '#38f9d7', atmo: 'rgba(67, 233, 123, 0.18)', crater: 'rgba(0,60,40,0.18)' },
+    { core: '#fa709a', rim: '#fee140', atmo: 'rgba(254, 225, 64, 0.18)', crater: 'rgba(120,30,0,0.15)' },
+    { core: '#30cfd0', rim: '#330867', atmo: 'rgba(48, 207, 208, 0.2)', crater: 'rgba(255,255,255,0.1)' },
+  ];
+
+  function createBgStars() {
+    stars = [];
+    for (let i = 0; i < 160; i++) {
+      stars.push({
+        x: Math.random() * 2000 - 1000,
+        y: Math.random() * 2000 - 1000,
+        size: Math.random() * 1.8 + 0.5,
+        parallax: Math.random() * 0.4 + 0.1,
+        alpha: Math.random() * 0.6 + 0.3,
+        twinkleSpeed: Math.random() * 2 + 1,
+      });
+    }
+  }
+
+  function createPlanet(x, y, radius, isStart = false) {
+    const theme = PLANET_THEMES[Math.floor(Math.random() * PLANET_THEMES.length)];
+    const hasRing = !isStart && Math.random() < 0.25;
+    const moveAmp = !isStart && score > 5 && Math.random() < 0.35 ? (Math.random() * 45 + 20) : 0;
+    const moveSpeed = Math.random() * 1.2 + 0.6;
+
+    // Generate decorative craters
+    const craters = [];
+    const craterCount = Math.floor(Math.random() * 4) + 2;
+    for (let i = 0; i < craterCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const d = Math.random() * (radius * 0.55);
+      craters.push({
+        x: Math.cos(a) * d,
+        y: Math.sin(a) * d,
+        r: Math.random() * (radius * 0.18) + 3,
+      });
+    }
+
+    return {
+      x,
+      y,
+      baseX: x,
+      radius,
+      gravityRadius: radius * 2.7,
+      theme,
+      hasRing,
+      ringAngle: (Math.random() - 0.5) * 0.6,
+      craters,
+      visited: isStart,
+      moveAmp,
+      moveSpeed,
+      movePhase: Math.random() * Math.PI * 2,
+    };
+  }
+
+  function spawnCollectible(x, y) {
+    collectibles.push({
+      x,
+      y,
+      radius: 8,
+      collected: false,
+      pulse: Math.random() * Math.PI * 2,
+    });
+  }
+
+  function generatePlanetsUpTo(targetY) {
+    while (highestY > targetY) {
+      const prev = planets[planets.length - 1];
+      const gapY = 175 + Math.random() * 95;
+      const nextY = highestY - gapY;
+      const maxOffsetX = Math.min(width * 0.34, 210);
+      let nextX = prev.baseX + (Math.random() * 2 - 1) * maxOffsetX;
+      nextX = Math.max(-280, Math.min(280, nextX));
+
+      const radius = Math.max(26, 52 - Math.min(score * 0.4, 18) + (Math.random() * 14 - 7));
+      const planet = createPlanet(nextX, nextY, radius, false);
+      planets.push(planet);
+
+      // Chance to spawn a starlight collectible between planets
+      if (Math.random() < 0.55) {
+        const midX = (prev.baseX + nextX) / 2 + (Math.random() * 40 - 20);
+        const midY = (prev.y + nextY) / 2;
+        spawnCollectible(midX, midY);
+      }
+
+      highestY = nextY;
+    }
+  }
+
+  function spawnParticles(x, y, color, count = 12, speed = 120) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = Math.random() * speed + 30;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * s,
+        vy: Math.sin(a) * s,
+        life: 1,
+        decay: Math.random() * 1.4 + 0.8,
+        size: Math.random() * 3 + 1.5,
+        color,
+      });
+    }
+  }
+
+  function initGame() {
+    score = 0;
+    combo = 0;
+    scoreValue.textContent = '0';
+    comboBadge.classList.add('hidden');
+
+    planets = [];
+    collectibles = [];
+    particles = [];
+    player.trail = [];
+
+    const startPlanet = createPlanet(0, 0, 56, true);
+    planets.push(startPlanet);
+    highestY = 0;
+
+    generatePlanetsUpTo(-1600);
+
+    player.planet = startPlanet;
+    player.angle = -Math.PI / 2;
+    player.orbitSpeed = 2.1;
+    player.vx = 0;
+    player.vy = 0;
+    player.airTime = 0;
+    updatePlayerOnPlanet();
+
+    camera.x = player.x;
+    camera.y = player.y - 100;
+    camera.zoom = 1;
+    camera.targetZoom = 1;
+  }
+
+  function updatePlayerOnPlanet() {
+    const p = player.planet;
+    if (!p) return;
+    const dist = p.radius + player.radius + 2;
+    player.x = p.x + Math.cos(player.angle) * dist;
+    player.y = p.y + Math.sin(player.angle) * dist;
+  }
+
+  function hop() {
+    if (gameState !== STATE.PLAYING || !player.planet) return;
+
+    const p = player.planet;
+    const nx = Math.cos(player.angle);
+    const ny = Math.sin(player.angle);
+
+    // Launch outward along surface normal + slight tangential momentum
+    const launchSpeed = 460;
+    const tangentSpeed = p.radius * player.orbitSpeed * 0.35;
+    const tx = -ny;
+    const ty = nx;
+
+    player.vx = nx * launchSpeed + tx * tangentSpeed;
+    player.vy = ny * launchSpeed + ty * tangentSpeed;
+    player.planet = null;
+    player.airTime = 0;
+
+    spawnParticles(player.x, player.y, '#70d6ff', 10, 90);
+    playSound('hop');
+  }
+
+  function startGame() {
+    ensureAudio();
+    initGame();
+    gameState = STATE.PLAYING;
+    startScreen.classList.add('hidden');
+    gameOverScreen.classList.add('hidden');
+    hud.classList.remove('hidden');
+  }
+
+  function triggerGameOver() {
+    gameState = STATE.GAMEOVER;
+    playSound('gameover');
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem('plannetHopperBest', String(bestScore));
+      bestValue.textContent = bestScore;
+    }
+    finalScore.textContent = score;
+    finalBest.textContent = bestScore;
+    gameOverScreen.classList.remove('hidden');
+  }
+
+  // Input handling
+  function handleAction(e) {
+    if (e && e.target && e.target.closest('button')) return;
+    if (gameState === STATE.PLAYING) {
+      hop();
+    }
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+      e.preventDefault();
+      if (gameState === STATE.MENU) {
+        startGame();
+      } else if (gameState === STATE.PLAYING) {
+        hop();
+      } else if (gameState === STATE.GAMEOVER) {
+        startGame();
+      }
+    } else if (e.code === 'KeyR' && gameState === STATE.GAMEOVER) {
+      startGame();
+    } else if (e.code === 'KeyM') {
+      toggleMute();
+    }
+  });
+
+  canvas.addEventListener('pointerdown', handleAction);
+  startBtn.addEventListener('click', startGame);
+  restartBtn.addEventListener('click', startGame);
+
+  function toggleMute() {
+    muted = !muted;
+    muteBtn.textContent = muted ? '🔇' : '🔊';
+  }
+  muteBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleMute();
+  });
+
+  // Main Update Loop
+  let lastTime = performance.now();
+
+  function update(dt, time) {
+    // Update moving planets
+    for (const p of planets) {
+      if (p.moveAmp > 0) {
+        p.x = p.baseX + Math.sin(time * p.moveSpeed + p.movePhase) * p.moveAmp;
+      }
+    }
+
+    // Update particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.life -= pt.decay * dt;
+      if (pt.life <= 0) particles.splice(i, 1);
+    }
+
+    if (gameState !== STATE.PLAYING) return;
+
+    if (player.planet) {
+      player.angle += player.orbitSpeed * dt;
+      updatePlayerOnPlanet();
+      player.trail = [];
+      camera.targetZoom = 1;
+    } else {
+      player.airTime += dt;
+
+      // Apply gravity from nearby planets
+      for (const p of planets) {
+        const dx = p.x - player.x;
+        const dy = p.y - player.y;
+        const distSq = dx * dx + dy * dy;
+        const dist = Math.sqrt(distSq);
+
+        if (dist < p.gravityRadius && dist > 1) {
+          const pull = (1 - dist / p.gravityRadius) * 520;
+          player.vx += (dx / dist) * pull * dt;
+          player.vy += (dy / dist) * pull * dt;
+        }
+
+        // Check landing
+        if (dist <= p.radius + player.radius + 2 && player.airTime > 0.08) {
+          player.planet = p;
+          player.angle = Math.atan2(player.y - p.y, player.x - p.x);
+          // Alternate orbit direction slightly for fun
+          player.orbitSpeed = (p.visited ? player.orbitSpeed : (Math.random() < 0.5 ? 1 : -1) * (2.0 + Math.min(score * 0.03, 1.2)));
+          updatePlayerOnPlanet();
+
+          if (!p.visited) {
+            p.visited = true;
+            combo += 1;
+            const points = combo >= 3 ? 2 : 1;
+            score += points;
+            scoreValue.textContent = score;
+
+            if (combo >= 2) {
+              comboBadge.textContent = `x${combo}`;
+              comboBadge.classList.remove('hidden');
+            }
+
+            generatePlanetsUpTo(player.y - 1600);
+          } else {
+            combo = 0;
+            comboBadge.classList.add('hidden');
+          }
+
+          spawnParticles(player.x, player.y, p.theme.rim, 14, 110);
+          playSound('land');
+          break;
+        }
+      }
+
+      // Move player in space
+      player.x += player.vx * dt;
+      player.y += player.vy * dt;
+
+      // Trail
+      player.trail.push({ x: player.x, y: player.y });
+      if (player.trail.length > 18) player.trail.shift();
+
+      camera.targetZoom = 0.9;
+
+      // Check collectibles
+      for (const c of collectibles) {
+        if (c.collected) continue;
+        const dx = c.x - player.x;
+        const dy = c.y - player.y;
+        if (dx * dx + dy * dy < (c.radius + player.radius + 6) ** 2) {
+          c.collected = true;
+          score += 2;
+          scoreValue.textContent = score;
+          spawnParticles(c.x, c.y, '#ffe066', 14, 130);
+          playSound('star');
+        }
+      }
+
+      // Out of bounds check (drifted too far from camera/planets)
+      if (player.airTime > 3.2 || Math.abs(player.x - camera.x) > width * 0.85 || player.y - camera.y > height * 0.75) {
+        triggerGameOver();
+      }
+    }
+
+    // Smooth camera follow
+    const targetCamX = player.x * 0.6;
+    const targetCamY = player.y - height * 0.12;
+    camera.x += (targetCamX - camera.x) * Math.min(1, dt * 5);
+    camera.y += (targetCamY - camera.y) * Math.min(1, dt * 5);
+    camera.zoom += (camera.targetZoom - camera.zoom) * Math.min(1, dt * 4);
+
+    // Prune far-below planets & collectibles
+    const pruneY = camera.y + height * 1.2;
+    planets = planets.filter((p) => p.y < pruneY);
+    collectibles = collectibles.filter((c) => !c.collected && c.y < pruneY);
+  }
+
+  function draw(time) {
+    // Deep space background
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+    bgGrad.addColorStop(0, '#050816');
+    bgGrad.addColorStop(1, '#0d1530');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Parallax starfield
+    for (const s of stars) {
+      const sx = ((s.x - camera.x * s.parallax) % width + width) % width;
+      const sy = ((s.y - camera.y * s.parallax) % height + height) % height;
+      const twinkle = 0.5 + 0.5 * Math.sin(time * s.twinkleSpeed + s.x);
+      ctx.fillStyle = `rgba(220, 235, 255, ${s.alpha * twinkle})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, s.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.save();
+    ctx.translate(width / 2, height / 2);
+    ctx.scale(camera.zoom, camera.zoom);
+    ctx.translate(-camera.x, -camera.y);
+
+    // Draw planets
+    for (const p of planets) {
+      // Gravity field ring
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.gravityRadius, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(140, 180, 255, 0.08)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([6, 8]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Atmosphere glow
+      const atmoGrad = ctx.createRadialGradient(p.x, p.y, p.radius * 0.8, p.x, p.y, p.radius * 1.45);
+      atmoGrad.addColorStop(0, p.theme.atmo);
+      atmoGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = atmoGrad;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius * 1.45, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Planet body
+      const bodyGrad = ctx.createRadialGradient(
+        p.x - p.radius * 0.3,
+        p.y - p.radius * 0.3,
+        p.radius * 0.1,
+        p.x,
+        p.y,
+        p.radius
+      );
+      bodyGrad.addColorStop(0, p.theme.rim);
+      bodyGrad.addColorStop(1, p.theme.core);
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Craters
+      ctx.fillStyle = p.theme.crater;
+      for (const c of p.craters) {
+        ctx.beginPath();
+        ctx.arc(p.x + c.x, p.y + c.y, c.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Optional ring
+      if (p.hasRing) {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.ringAngle);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.radius * 1.65, p.radius * 0.38, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // Draw collectibles
+    for (const c of collectibles) {
+      if (c.collected) continue;
+      const scale = 1 + 0.15 * Math.sin(time * 4 + c.pulse);
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.scale(scale, scale);
+      ctx.fillStyle = '#ffe066';
+      ctx.shadowColor = '#ffd43b';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2;
+        ctx.lineTo(Math.cos(a) * c.radius * 1.3, Math.sin(a) * c.radius * 1.3);
+        ctx.lineTo(Math.cos(a + Math.PI / 4) * c.radius * 0.5, Math.sin(a + Math.PI / 4) * c.radius * 0.5);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Draw player trail
+    if (player.trail.length > 1) {
+      for (let i = 0; i < player.trail.length; i++) {
+        const t = player.trail[i];
+        const alpha = (i / player.trail.length) * 0.5;
+        ctx.fillStyle = `rgba(112, 214, 255, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, player.radius * (i / player.trail.length) * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Draw aim indicator when on planet
+    if (player.planet && gameState === STATE.PLAYING) {
+      const nx = Math.cos(player.angle);
+      const ny = Math.sin(player.angle);
+      ctx.beginPath();
+      ctx.moveTo(player.x + nx * 14, player.y + ny * 14);
+      ctx.lineTo(player.x + nx * 46, player.y + ny * 46);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Draw player (astronaut/hopper)
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = '#70d6ff';
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Visor
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#1b2a4a';
+    const visorAngle = player.planet ? player.angle : Math.atan2(player.vy, player.vx);
+    ctx.beginPath();
+    ctx.arc(Math.cos(visorAngle) * 3, Math.sin(visorAngle) * 3, player.radius * 0.55, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Draw particles
+    for (const pt of particles) {
+      ctx.globalAlpha = Math.max(0, pt.life);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+  }
+
+  function loop(now) {
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+    const time = now / 1000;
+
+    update(dt, time);
+    draw(time);
+
+    requestAnimationFrame(loop);
+  }
+
+  createBgStars();
+  initGame();
+  requestAnimationFrame(loop);
+})();
