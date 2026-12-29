@@ -62,10 +62,13 @@
     <!-- Level Complete Screen -->
     <div id="levelCompleteScreen" class="overlay hidden">
       <div class="panel">
-        <h2 class="title">DESTINATION REACHED!</h2>
-        <p class="subtitle">You safely hopped across all 3 planets!</p>
-        <button id="winRestartBtn" class="primary-btn">PLAY AGAIN</button>
-        <p class="hint-small">Press <strong>R</strong> or <strong>SPACE</strong> to replay</p>
+        <h2 class="title">VICTORY!</h2>
+        <p id="winSubtitle" class="subtitle">Destination reached! You cleared Level 1.</p>
+        <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
+          <button id="nextLevelBtn" class="primary-btn">NEXT LEVEL</button>
+          <button id="winRestartBtn" class="icon-btn" style="width: auto; padding: 0 18px; font-size: 14px; font-weight: 700;" title="Replay Level">REPLAY</button>
+        </div>
+        <p class="hint-small">Press <strong>SPACE</strong> for Next Level or <strong>R</strong> to replay</p>
       </div>
     </div>
   </div>

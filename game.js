@@ -13,7 +13,9 @@
   const levelCompleteScreen = document.getElementById('levelCompleteScreen');
   const startBtn = document.getElementById('startBtn');
   const restartBtn = document.getElementById('restartBtn');
+  const nextLevelBtn = document.getElementById('nextLevelBtn');
   const winRestartBtn = document.getElementById('winRestartBtn');
+  const winSubtitle = document.getElementById('winSubtitle');
   const finalScore = document.getElementById('finalScore');
   const finalBest = document.getElementById('finalBest');
 
@@ -99,6 +101,7 @@
   };
 
   let gameState = STATE.MENU;
+  let currentLevel = 1;
   let score = 0;
   let bestScore = parseInt(localStorage.getItem('plannetHopperBest') || '0', 10);
   let combo = 0;
@@ -280,30 +283,78 @@
     particles = [];
     player.trail = [];
 
-    // Easy 3-planet level: Start -> Middle -> Destination
-    const startPlanet = createPlanet(0, 0, 48, true);
-    startPlanet.label = 'START';
-    startPlanet.moveAmp = 0;
+    if (currentLevel === 1) {
+      // Easy 3-planet level: Start -> Middle -> Destination
+      const startPlanet = createPlanet(0, 0, 48, true);
+      startPlanet.label = 'START';
+      startPlanet.moveAmp = 0;
 
-    const midPlanet = createPlanet(110, -165, 40, false);
-    midPlanet.moveAmp = 0;
+      const midPlanet = createPlanet(110, -165, 40, false);
+      midPlanet.moveAmp = 0;
 
-    const goalPlanet = createPlanet(-40, -330, 46, false);
-    goalPlanet.isDestination = true;
-    goalPlanet.label = 'GOAL';
-    goalPlanet.moveAmp = 0;
+      const goalPlanet = createPlanet(-40, -330, 46, false);
+      goalPlanet.isDestination = true;
+      goalPlanet.label = 'GOAL';
+      goalPlanet.moveAmp = 0;
 
-    planets.push(startPlanet, midPlanet, goalPlanet);
-    spawnCollectible(38, -68);
-    spawnCollectible(76, -108);
-    spawnCollectible(58, -225);
-    spawnCollectible(12, -270);
+      planets.push(startPlanet, midPlanet, goalPlanet);
+      spawnCollectible(38, -68);
+      spawnCollectible(76, -108);
+      spawnCollectible(58, -225);
+      spawnCollectible(12, -270);
 
-    // Simple space obstacles (asteroids)
-    obstacles.push(
-      { x: -35, y: -95, baseX: -35, radius: 14, amp: 24, speed: 1.4, phase: 0 },
-      { x: 115, y: -250, baseX: 115, radius: 16, amp: 28, speed: 1.2, phase: 1.5 }
-    );
+      // Simple space obstacles (asteroids)
+      obstacles.push(
+        { x: -35, y: -95, baseX: -35, radius: 14, amp: 24, speed: 1.4, phase: 0 },
+        { x: 115, y: -250, baseX: 115, radius: 16, amp: 28, speed: 1.2, phase: 1.5 }
+      );
+    } else {
+      // Level 2+: progressively more planets, stars, and asteroids
+      const startPlanet = createPlanet(0, 0, 46, true);
+      startPlanet.label = 'START';
+      startPlanet.moveAmp = 0;
+      planets.push(startPlanet);
+
+      const planetCount = 2 + currentLevel;
+      let prevX = 0;
+      let prevY = 0;
+
+      for (let i = 1; i <= planetCount; i++) {
+        const isGoal = i === planetCount;
+        const gapY = 155 + Math.random() * 55;
+        const nextY = prevY - gapY;
+        const nextX = Math.max(-220, Math.min(220, prevX + (Math.random() * 2 - 1) * 165));
+        const radius = isGoal ? 46 : Math.max(24, 42 - currentLevel * 2 + (Math.random() * 10 - 5));
+
+        const p = createPlanet(nextX, nextY, radius, false);
+        if (isGoal) {
+          p.isDestination = true;
+          p.label = 'GOAL';
+          p.moveAmp = 0;
+        }
+        planets.push(p);
+
+        spawnCollectible((prevX + nextX) / 2, (prevY + nextY) / 2);
+
+        if (i < planetCount && Math.random() < 0.75) {
+          const obsX = (prevX + nextX) / 2 + (Math.random() < 0.5 ? -75 : 75);
+          obstacles.push({
+            x: obsX,
+            y: (prevY + nextY) / 2,
+            baseX: obsX,
+            radius: 14 + Math.random() * 4,
+            amp: 25 + currentLevel * 4,
+            speed: 1.2 + Math.random() * 0.6,
+            phase: Math.random() * Math.PI * 2,
+          });
+        }
+
+        prevX = nextX;
+        prevY = nextY;
+      }
+    }
+
+    const startPlanet = planets[0];
 
     player.planet = startPlanet;
     player.lastPlanet = null;
@@ -370,7 +421,13 @@
       localStorage.setItem('plannetHopperBest', String(bestScore));
       bestValue.textContent = bestScore;
     }
+    winSubtitle.textContent = `Destination reached! You cleared Level ${currentLevel}.`;
     levelCompleteScreen.classList.remove('hidden');
+  }
+
+  function nextLevel() {
+    currentLevel += 1;
+    startGame();
   }
 
   function triggerGameOver() {
@@ -407,8 +464,10 @@
       keys.right = true;
     } else if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
       e.preventDefault();
-      if (gameState === STATE.MENU || gameState === STATE.GAMEOVER || gameState === STATE.WIN) {
+      if (gameState === STATE.MENU || gameState === STATE.GAMEOVER) {
         startGame();
+      } else if (gameState === STATE.WIN) {
+        nextLevel();
       } else if (gameState === STATE.PLAYING) {
         hop();
       }
@@ -435,6 +494,7 @@
   canvas.addEventListener('pointerdown', handleAction);
   startBtn.addEventListener('click', startGame);
   restartBtn.addEventListener('click', startGame);
+  nextLevelBtn.addEventListener('click', nextLevel);
   winRestartBtn.addEventListener('click', startGame);
 
   function toggleMute() {
