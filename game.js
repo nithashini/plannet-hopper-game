@@ -126,6 +126,8 @@
   // World entities
   let planets = [];
   let stars = [];
+  let nebulae = [];
+  let shootingStars = [];
   let collectibles = [];
   let particles = [];
   let highestY = 0;
@@ -141,16 +143,26 @@
 
   function createBgStars() {
     stars = [];
-    for (let i = 0; i < 160; i++) {
+    const starColors = ['220, 235, 255', '255, 240, 200', '180, 225, 255', '255, 200, 230'];
+    for (let i = 0; i < 220; i++) {
       stars.push({
-        x: Math.random() * 2000 - 1000,
-        y: Math.random() * 2000 - 1000,
-        size: Math.random() * 1.8 + 0.5,
-        parallax: Math.random() * 0.4 + 0.1,
-        alpha: Math.random() * 0.6 + 0.3,
-        twinkleSpeed: Math.random() * 2 + 1,
+        x: Math.random() * 2400 - 1200,
+        y: Math.random() * 2400 - 1200,
+        size: Math.random() * 2.0 + 0.4,
+        parallax: Math.random() * 0.45 + 0.08,
+        alpha: Math.random() * 0.65 + 0.25,
+        twinkleSpeed: Math.random() * 2.2 + 0.8,
+        color: starColors[Math.floor(Math.random() * starColors.length)],
+        sparkle: Math.random() < 0.08,
       });
     }
+
+    nebulae = [
+      { x: -220, y: -150, r: 340, color: 'rgba(98, 54, 255, 0.14)', parallax: 0.06 },
+      { x: 260, y: 120, r: 380, color: 'rgba(0, 210, 255, 0.11)', parallax: 0.08 },
+      { x: -80, y: 280, r: 300, color: 'rgba(255, 75, 160, 0.10)', parallax: 0.05 },
+      { x: 180, y: -320, r: 320, color: 'rgba(70, 240, 180, 0.08)', parallax: 0.07 },
+    ];
   }
 
   function createPlanet(x, y, radius, isStart = false) {
@@ -372,6 +384,25 @@
       }
     }
 
+    // Update shooting stars
+    if (Math.random() < 0.008) {
+      shootingStars.push({
+        x: Math.random() * width,
+        y: Math.random() * height * 0.5,
+        vx: (Math.random() < 0.5 ? 1 : -1) * (350 + Math.random() * 250),
+        vy: 140 + Math.random() * 140,
+        life: 1,
+        length: 60 + Math.random() * 50,
+      });
+    }
+    for (let i = shootingStars.length - 1; i >= 0; i--) {
+      const st = shootingStars[i];
+      st.x += st.vx * dt;
+      st.y += st.vy * dt;
+      st.life -= dt * 1.3;
+      if (st.life <= 0) shootingStars.splice(i, 1);
+    }
+
     // Update particles
     for (let i = particles.length - 1; i >= 0; i--) {
       const pt = particles[i];
@@ -482,20 +513,65 @@
   function draw(time) {
     // Deep space background
     const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
-    bgGrad.addColorStop(0, '#050816');
-    bgGrad.addColorStop(1, '#0d1530');
+    bgGrad.addColorStop(0, '#040613');
+    bgGrad.addColorStop(0.5, '#091029');
+    bgGrad.addColorStop(1, '#0e1738');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, width, height);
+
+    // Soft drifting nebula clouds
+    for (const n of nebulae) {
+      const nx = ((n.x - camera.x * n.parallax) % (width + n.r * 2) + (width + n.r * 2)) % (width + n.r * 2) - n.r;
+      const ny = ((n.y - camera.y * n.parallax) % (height + n.r * 2) + (height + n.r * 2)) % (height + n.r * 2) - n.r;
+      const grad = ctx.createRadialGradient(nx, ny, 0, nx, ny, n.r);
+      grad.addColorStop(0, n.color);
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(nx, ny, n.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Parallax starfield
     for (const s of stars) {
       const sx = ((s.x - camera.x * s.parallax) % width + width) % width;
       const sy = ((s.y - camera.y * s.parallax) % height + height) % height;
-      const twinkle = 0.5 + 0.5 * Math.sin(time * s.twinkleSpeed + s.x);
-      ctx.fillStyle = `rgba(220, 235, 255, ${s.alpha * twinkle})`;
+      const twinkle = 0.45 + 0.55 * Math.sin(time * s.twinkleSpeed + s.x);
+      ctx.fillStyle = `rgba(${s.color}, ${s.alpha * twinkle})`;
+      if (s.sparkle) {
+        const r = s.size * 2.2;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - r);
+        ctx.lineTo(sx + r * 0.28, sy - r * 0.28);
+        ctx.lineTo(sx + r, sy);
+        ctx.lineTo(sx + r * 0.28, sy + r * 0.28);
+        ctx.lineTo(sx, sy + r);
+        ctx.lineTo(sx - r * 0.28, sy + r * 0.28);
+        ctx.lineTo(sx - r, sy);
+        ctx.lineTo(sx - r * 0.28, sy - r * 0.28);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(sx, sy, s.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Shooting stars
+    for (const st of shootingStars) {
+      const mag = Math.hypot(st.vx, st.vy);
+      const tx = st.x - (st.vx / mag) * st.length;
+      const ty = st.y - (st.vy / mag) * st.length;
+      const grad = ctx.createLinearGradient(st.x, st.y, tx, ty);
+      grad.addColorStop(0, `rgba(255, 255, 255, ${st.life * 0.9})`);
+      grad.addColorStop(1, 'rgba(120, 200, 255, 0)');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(sx, sy, s.size, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(st.x, st.y);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
     }
 
     ctx.save();
