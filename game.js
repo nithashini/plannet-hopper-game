@@ -782,13 +782,31 @@
         ctx.restore();
       }
 
-      // Destination beacon ring & START/GOAL labels
+      // Destination beacon ring, flag & START/GOAL labels
       if (p.isDestination) {
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.radius + 8 + Math.sin(time * 4) * 3, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(255, 224, 102, 0.85)';
+        ctx.strokeStyle = 'rgba(255, 224, 102, 0.9)';
         ctx.lineWidth = 3;
         ctx.stroke();
+
+        // Flagpole & waving golden flag on top of destination planet
+        const fx = p.x;
+        const fy = p.y - p.radius;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(fx, fy);
+        ctx.lineTo(fx, fy - 28);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffe066';
+        ctx.beginPath();
+        ctx.moveTo(fx, fy - 28);
+        ctx.lineTo(fx + 18, fy - 22 + Math.sin(time * 6) * 2);
+        ctx.lineTo(fx, fy - 15);
+        ctx.closePath();
+        ctx.fill();
       }
 
       if (p.label) {
