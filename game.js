@@ -305,13 +305,13 @@
   function hop() {
     if (gameState !== STATE.PLAYING || !player.planet) return;
 
-    const p = player.planet;
     const nx = Math.cos(player.angle);
     const ny = Math.sin(player.angle);
 
-    // Launch outward along surface normal + slight tangential momentum
-    const launchSpeed = 460;
-    const tangentSpeed = p.radius * player.orbitSpeed * 0.35;
+    // Launch smoothly outward along surface normal, with gentle steering momentum if walking
+    const launchSpeed = 440;
+    const walkDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    const tangentSpeed = walkDir * 90;
     const tx = -ny;
     const ty = nx;
 
