@@ -684,23 +684,71 @@
       ctx.setLineDash([]);
     }
 
-    // Draw player (astronaut/hopper)
+    // Draw player (cute astronaut)
     ctx.save();
     ctx.translate(player.x, player.y);
-    ctx.fillStyle = '#ffffff';
-    ctx.shadowColor = '#70d6ff';
-    ctx.shadowBlur = 14;
+
+    // Orient astronaut: upright relative to planet surface when landed, or facing velocity in space
+    const targetRot = player.planet
+      ? player.angle + Math.PI / 2
+      : Math.atan2(player.vy, player.vx) + Math.PI / 2;
+    ctx.rotate(targetRot);
+
+    // Gentle walk bobbing when on a planet
+    const walkBob = player.planet ? Math.sin(time * 10) * 1.5 : 0;
+    const legSwing = player.planet ? Math.sin(time * 10) * 3 : 2;
+
+    // Jetpack flame when in space
+    if (!player.planet) {
+      ctx.fillStyle = 'rgba(0, 242, 254, 0.85)';
+      ctx.beginPath();
+      ctx.moveTo(-4, 9);
+      ctx.lineTo(0, 16 + Math.random() * 5);
+      ctx.lineTo(4, 9);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Backpack
+    ctx.fillStyle = '#cbd5e1';
     ctx.beginPath();
-    ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+    ctx.roundRect(-8, -3 + walkBob, 16, 10, 3);
     ctx.fill();
 
-    // Visor
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = '#1b2a4a';
-    const visorAngle = player.planet ? player.angle : Math.atan2(player.vy, player.vx);
+    // Little legs
+    ctx.fillStyle = '#e2e8f0';
     ctx.beginPath();
-    ctx.arc(Math.cos(visorAngle) * 3, Math.sin(visorAngle) * 3, player.radius * 0.55, 0, Math.PI * 2);
+    ctx.roundRect(-5, 6 + walkBob + legSwing * 0.3, 4, 6, 2);
+    ctx.roundRect(1, 6 + walkBob - legSwing * 0.3, 4, 6, 2);
     ctx.fill();
+
+    // Suit torso
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.roundRect(-6, -2 + walkBob, 12, 10, 4);
+    ctx.fill();
+
+    // Helmet
+    ctx.shadowColor = '#70d6ff';
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(0, -6 + walkBob, 8.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Visor
+    ctx.fillStyle = '#1b2a4a';
+    ctx.beginPath();
+    ctx.ellipse(0, -6 + walkBob, 6, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cute visor shine
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+    ctx.beginPath();
+    ctx.ellipse(-2.2, -7.5 + walkBob, 2, 1.1, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.restore();
 
     // Draw particles
